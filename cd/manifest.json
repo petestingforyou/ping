@@ -1,0 +1,13 @@
+
+{
+  "id": "/ping/cd/",
+  "name": "Control de Desplazamiento",
+  "short_name": "Desplaza",
+  "description": "Aplicación para administrar productos, metas y desplazamientos.",
+  "start_url": "/ping/cd/",
+  "scope": "/ping/cd/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb"
+}
