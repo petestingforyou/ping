@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.petestingforyou.twa",
+        "sha256_cert_fingerprints": ["91:B4:B8:A2:AD:A6:B3:91:78:D4:CA:54:47:31:22:47:9A:52:B0:DC:D7:C7:E7:E9:7D:69:8C:75:B4:35:30:1E"]
+      }
+    }]
