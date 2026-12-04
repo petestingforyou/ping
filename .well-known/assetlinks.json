@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "estrella.app",
+        "sha256_cert_fingerprints": ["67:52:70:7F:5B:2F:C2:67:26:73:F2:CE:0B:1B:A6:30:C7:D0:87:A9:5A:AF:91:BB:78:E2:39:79:D6:7F:4D:59"]
+      }
+    }]
