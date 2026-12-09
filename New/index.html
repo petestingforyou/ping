@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control Parental</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+    }
+    main { max-width: 1000px; margin: auto; }
+    h1 { text-align: center; color: #1d4ed8; }
+    h2 { margin-top: 0; font-size: 19px; }
+    h3 { margin-bottom: 8px; }
+    .card {
+      background: white;
+      padding: 20px;
+      margin: 16px 0;
+      border-radius: 12px;
+      box-shadow: 0 2px 9px #00000012;
+    }
+    input, button {
+      width: 100%;
+      padding: 12px;
+      margin: 7px 0;
+      border-radius: 7px;
+      font-size: 15px;
+    }
+    input { border: 1px solid #cbd5e1; }
+    button {
+      border: 0;
+      background: #2563eb;
+      color: white;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { opacity: .55; cursor: wait; }
+    button.secondary { background: #475569; }
+    button.danger { background: #dc2626; }
+    .hidden { display: none !important; }
+    .muted { color: #64748b; font-size: 14px; }
+    .status { margin: 10px 0; font-size: 14px; overflow-wrap: anywhere; }
+    .error { color: #b91c1c; }
+    .success { color: #15803d; }
+    .code {
+      padding: 16px;
+      background: #eff6ff;
+      border: 1px dashed #2563eb;
+      border-radius: 8px;
+      text-align: center;
+      font-family: monospace;
+      font-size: 21px;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+      letter-spacing: 1px;
+    }
+    .device {
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 15px;
+      margin: 12px 0;
+      background: #f8fafc;
+    }
+    .device strong { color: #1d4ed8; }
+    .device p { margin: 6px 0; font-size: 14px; overflow-wrap: anywhere; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .topbar button { width: auto; }
+    .alias {
+      font-family: monospace;
+      font-size: 22px;
+      font-weight: bold;
+      color: #1d4ed8;
+      letter-spacing: 1px;
+    }
+    .app-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 110px;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .app-row input { margin: 0; }
+    .app-name { font-weight: bold; overflow-wrap: anywhere; }
+    .app-package { font-size: 12px; color: #64748b; overflow-wrap: anywhere; }
+    .small { font-size: 12px; }
+    .section-note {
+      background: #eff6ff;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 14px;
+    }
+    @media (max-width: 520px) {
+      body { padding: 10px; }
+      .card { padding: 15px; }
+      .app-row { grid-template-columns: minmax(0, 1fr) 90px; }
+    }
+  </style>
+</head>
+
+<body>
+<main>
+  <h1>Control Parental</h1>
+
+  <section id="loginSection" class="card">
+    <h2>Iniciar sesión</h2>
+    <input id="email" type="email" autocomplete="username"
+      placeholder="Correo electrónico">
+    <input id="password" type="password" autocomplete="current-password"
+      placeholder="Contraseña">
+    <button id="loginButton">Iniciar sesión</button>
+    <p id="loginMessage" class="status"></p>
+  </section>
+
+  <section id="panelSection" class="hidden">
+    <div class="card">
+      <div class="topbar">
+        <h2>Panel de administración</h2>
+        <button id="logoutButton" class="danger">Cerrar sesión</button>
+      </div>
+      <p id="userInfo" class="muted"></p>
+      <p id="familyInfo" class="status"></p>
+      <div id="familyAliasBox" class="hidden">
+        <p class="muted">Código de tu familia:</p>
+        <div id="familyAlias" class="alias"></div>
+      </div>
+    </div>
+
+    <section id="familySection" class="card hidden">
+      <h2>Crear familia</h2>
+      <p class="muted">Todavía no tienes una familia registrada.</p>
+      <input id="familyName" type="text" maxlength="60"
+        placeholder="Nombre de la familia">
+      <button id="createFamilyButton">Crear familia</button>
+      <p id="familyMessage" class="status"></p>
+    </section>
+
+    <section id="pairingSection" class="card hidden">
+      <h2>Vincular dispositivo</h2>
+      <p class="muted">
+        Escribe el código de familia y el código temporal en el teléfono
+        supervisado. El código temporal caduca en 5 minutos y solo se usa una vez.
+      </p>
+      <button id="generateCodeButton">Generar código de vinculación</button>
+      <div id="codeContainer" class="hidden">
+        <p>Código temporal:</p>
+        <div id="generatedCode" class="code"></div>
+        <button id="copyCodeButton" class="secondary">Copiar código</button>
+        <p id="expirationInfo" class="muted"></p>
+      </div>
+      <p id="codeMessage" class="status"></p>
+    </section>
+
+    <section id="devicesSection" class="card hidden">
+      <div class="topbar">
+        <h2>Dispositivos vinculados</h2>
+        <button id="refreshDevicesButton" class="secondary">Actualizar</button>
+      </div>
+      <p class="muted">
+        Consulta el uso registrado y configura los minutos permitidos
+        para cada aplicación.
+      </p>
+      <div id="devicesList">
+        <p class="muted">Cargando dispositivos...</p>
+      </div>
+    </section>
+  </section>
+</main>
+
+<script type="module">
+  import { initializeApp } from
+    "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+
+  import {
+    getAuth,
+    signInWithEmailAndPassword,
+    onAuthStateChanged,
+    signOut
+  } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+  import {
+    getFirestore,
+    doc,
+    getDoc,
+    setDoc,
+    collection,
+    query,
+    where,
+    getDocs,
+    onSnapshot,
+    serverTimestamp,
+    Timestamp,
+    runTransaction
+  } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyC7LLAUyRa4Kb1t_EUxQTNnsztuDX87bLI",
+    authDomain: "controlparental-git.firebaseapp.com",
+    projectId: "controlparental-git",
+    storageBucket: "controlparental-git.firebasestorage.app",
+    messagingSenderId: "448478836362",
+    appId: "1:448478836362:web:49452c73795db15a725f73"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+  let usuarioActual = null;
+  let familiaActual = null;
+  let aliasActual = "";
+  let cancelarDispositivos = null;
+  let canceladoresUso = [];
+  let codigoActual = "";
+
+  const $ = id => document.getElementById(id);
+
+  function mensaje(id, texto, tipo = "") {
+    const elemento = $(id);
+    elemento.textContent = texto;
+    elemento.className = "status " + tipo;
+  }
+
+  function mostrarPanel(visible) {
+    $("loginSection").classList.toggle("hidden", visible);
+    $("panelSection").classList.toggle("hidden", !visible);
+  }
+
+  function generarAleatorio(longitud) {
+    const bytes = new Uint8Array(longitud);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, byte =>
+      ALFABETO[byte % ALFABETO.length]
+    ).join("");
+  }
+
+  function formatearCodigo(codigo) {
+    return codigo.match(/.{1,4}/g).join("-");
+  }
+
+  async function asegurarAliasFamilia(familiaId) {
+    const familiaRef = doc(db, "familias", familiaId);
+
+    for (let intento = 0; intento < 12; intento++) {
+      const candidato = "FAM-" + generarAleatorio(6);
+      const aliasRef = doc(db, "familiasAlias", candidato);
+
+      const resultado = await runTransaction(db, async tx => {
+        const familiaDoc = await tx.get(familiaRef);
+
+        if (!familiaDoc.exists()) {
+          throw new Error("La familia ya no existe.");
+        }
+
+        const datosFamilia = familiaDoc.data();
+        const aliasGuardado = datosFamilia.codigoFamilia;
+
+        if (aliasGuardado) {
+          const referenciaGuardada =
+            doc(db, "familiasAlias", aliasGuardado);
+          const mapping = await tx.get(referenciaGuardada);
+
+          if (mapping.exists()) {
+            return aliasGuardado;
+          }
+
+          tx.set(referenciaGuardada, {
+            familiaId,
+            propietarioUid: usuarioActual.uid,
+            creadoEn: serverTimestamp()
+          });
+
+          return aliasGuardado;
+        }
+
+        const mapping = await tx.get(aliasRef);
+
+        if (mapping.exists()) {
+          return null;
+        }
+
+        tx.update(familiaRef, {
+          codigoFamilia: candidato
+        });
+
+        tx.set(aliasRef, {
+          familiaId,
+          propietarioUid: usuarioActual.uid,
+          creadoEn: serverTimestamp()
+        });
+
+        return candidato;
+      });
+
+      if (resultado) return resultado;
+    }
+
+    throw new Error("No se pudo generar un alias único. Intenta nuevamente.");
+  }  async function cargarFamilia(usuario) {
+    const familiasRef = collection(db, "familias");
+    const consulta = query(
+      familiasRef,
+      where("propietarioUid", "==", usuario.uid)
+    );
+
+    const resultado = await getDocs(consulta);
+
+    if (resultado.empty) {
+      familiaActual = null;
+      aliasActual = "";
+      detenerEscuchas();
+      $("familySection").classList.remove("hidden");
+      $("pairingSection").classList.add("hidden");
+      $("devicesSection").classList.add("hidden");
+      $("familyAliasBox").classList.add("hidden");
+      $("familyInfo").textContent = "No hay una familia registrada.";
+      return;
+    }
+
+    const familia = resultado.docs[0];
+    familiaActual = familia.id;
+
+    aliasActual = await asegurarAliasFamilia(familiaActual);
+
+    $("familySection").classList.add("hidden");
+    $("pairingSection").classList.remove("hidden");
+    $("devicesSection").classList.remove("hidden");
+    $("familyAliasBox").classList.remove("hidden");
+    $("familyAlias").textContent = aliasActual;
+
+    $("familyInfo").textContent =
+      "Familia: " + (familia.data().nombre || "Mi familia");
+
+    escucharDispositivos();
+  }
+
+  async function crearFamilia() {
+    if (!usuarioActual) return;
+
+    const nombre = $("familyName").value.trim();
+
+    if (!nombre) {
+      mensaje("familyMessage", "Escribe un nombre para la familia.", "error");
+      return;
+    }
+
+    try {
+      $("createFamilyButton").disabled = true;
+
+      const referencia = doc(db, "familias", usuarioActual.uid);
+
+      await setDoc(referencia, {
+        propietarioUid: usuarioActual.uid,
+        nombre,
+        creadoEn: serverTimestamp()
+      });
+
+      mensaje("familyMessage", "Familia creada correctamente.", "success");
+      await cargarFamilia(usuarioActual);
+
+    } catch (error) {
+      console.error(error);
+      mensaje("familyMessage", "No se pudo crear la familia: " + error.message, "error");
+    } finally {
+      $("createFamilyButton").disabled = false;
+    }
+  }
+
+  async function generarCodigo() {
+    if (!familiaActual || !usuarioActual) return;
+
+    try {
+      $("generateCodeButton").disabled = true;
+      mensaje("codeMessage", "Generando código...");
+
+      codigoActual = generarAleatorio(10);
+
+      const expiracion = new Date(Date.now() + 5 * 60 * 1000);
+      const referencia = doc(
+        db,
+        "familias",
+        familiaActual,
+        "codigosVinculacion",
+        codigoActual
+      );
+
+      await setDoc(referencia, {
+        estado: "pendiente",
+        creadoPor: usuarioActual.uid,
+        creadoEn: serverTimestamp(),
+        expiraEn: Timestamp.fromDate(expiracion),
+        usadoPor: null,
+        consumidoEn: null
+      });
+
+      $("generatedCode").textContent = formatearCodigo(codigoActual);
+      $("expirationInfo").textContent =
+        "Válido hasta: " + expiracion.toLocaleTimeString();
+
+      $("codeContainer").classList.remove("hidden");
+      mensaje("codeMessage", "Código generado correctamente.", "success");
+
+    } catch (error) {
+      console.error(error);
+      mensaje("codeMessage", "Error al generar código: " + error.message, "error");
+    } finally {
+      $("generateCodeButton").disabled = false;
+    }
+  }
+
+  async function copiarCodigo() {
+    if (!codigoActual) return;
+
+    try {
+      await navigator.clipboard.writeText(formatearCodigo(codigoActual));
+      mensaje("codeMessage", "Código copiado.", "success");
+    } catch (error) {
+      mensaje("codeMessage", "No se pudo copiar. Selecciona el código manualmente.", "error");
+    }
+  }
+
+  function formatoFecha(valor) {
+    if (!valor || typeof valor.toDate !== "function") {
+      return "No disponible";
+    }
+    return valor.toDate().toLocaleString();
+  }
+
+  function detenerEscuchas() {
+    if (cancelarDispositivos) {
+      cancelarDispositivos();
+      cancelarDispositivos = null;
+    }
+    canceladoresUso.forEach(cancelar => cancelar());
+    canceladoresUso = [];
+  }
+
+  function crearTexto(etiqueta, valor) {
+    const p = document.createElement("p");
+    p.textContent = etiqueta + valor;
+    return p;
+  }
+
+  function escucharUsoYLimites(uid, tarjeta) {
+    const usoRef = doc(
+      db, "familias", familiaActual, "uso", uid
+    );
+
+    const configRef = doc(
+      db, "familias", familiaActual,
+      "dispositivos", uid, "configuracion", "limites"
+    );
+
+    let datosUso = null;
+    let datosConfig = {};
+    let errorUso = "";
+    let errorConfig = "";
+
+    const renderizar = () => {
+      const zona = tarjeta.querySelector(".usage-area");
+      zona.replaceChildren();
+
+      if (errorUso) {
+        zona.appendChild(crearTexto("Error al consultar uso: ", errorUso));
+      } else if (!datosUso) {
+        zona.appendChild(crearTexto("", "Todavía no hay estadísticas sincronizadas."));
+      } else {
+        zona.appendChild(crearTexto(
+          "Fecha de estadísticas: ",
+          datosUso.fecha || "No disponible"
+        ));
+
+        const apps = Array.isArray(datosUso.apps) ? datosUso.apps : [];
+
+        if (apps.length === 0) {
+          zona.appendChild(crearTexto("", "No hay aplicaciones registradas."));
+        }
+
+        apps.forEach(item => {
+          const nombre = item.appName || item.packageName || "Aplicación";
+          const minutos = Number(item.minutes || 0);
+          zona.appendChild(crearTexto("", nombre + ": " + minutos + " min"));
+        });
+      }
+
+      renderizarEditor(tarjeta, datosUso, datosConfig, errorConfig);
+    };
+
+    const cancelarUso = onSnapshot(usoRef, snapshot => {
+      datosUso = snapshot.exists() ? snapshot.data() : null;
+      errorUso = "";
+      renderizar();
+    }, error => {
+      console.error(error);
+      errorUso = error.message;
+      renderizar();
+    });
+
+    const cancelarConfig = onSnapshot(configRef, snapshot => {
+      datosConfig = snapshot.exists() ? snapshot.data() : {};
+      errorConfig = "";
+      renderizar();
+    }, error => {
+      console.error(error);
+      errorConfig = error.message;
+      renderizar();
+    });
+
+    canceladoresUso.push(cancelarUso, cancelarConfig);
+  }
+
+  function renderizarEditor(tarjeta, datosUso, datosConfig, errorConfig) {
+    const zona = tarjeta.querySelector(".limits-area");
+    zona.replaceChildren();
+
+    const titulo = document.createElement("h3");
+    titulo.textContent = "Límites diarios por aplicación";
+    zona.appendChild(titulo);
+
+    const nota = document.createElement("p");
+    nota.className = "muted";
+    nota.textContent =
+      "Introduce los minutos permitidos al día. Usa 0 para no establecer límite.";
+    zona.appendChild(nota);
+
+    if (errorConfig) {
+      zona.appendChild(crearTexto("Error al leer configuración: ", errorConfig));
+    }
+
+    const apps = Array.isArray(datosUso?.apps) ? datosUso.apps : [];
+    const limites = datosConfig?.limitesApps || {};
+    const campos = new Map();
+
+    apps.forEach(item => {
+      const paquete = item.packageName;
+      if (!paquete) return;
+
+      const fila = document.createElement("div");
+      fila.className = "app-row";
+
+      const etiqueta = document.createElement("div");
+      const nombre = document.createElement("div");
+      nombre.className = "app-name";
+      nombre.textContent = item.appName || paquete;
+
+      const identificador = document.createElement("div");
+      identificador.className = "app-package";
+      identificador.textContent = paquete;
+
+      etiqueta.append(nombre, identificador);
+
+      const entrada = document.createElement("input");
+      entrada.type = "number";
+      entrada.min = "0";
+      entrada.max = "1440";
+      entrada.step = "1";
+      entrada.placeholder = "Sin límite";
+      entrada.value = limites[paquete] == null ? "" : limites[paquete];
+      entrada.setAttribute("aria-label", "Minutos permitidos para " + paquete);
+
+      campos.set(paquete, entrada);
+      fila.append(etiqueta, entrada);
+      zona.appendChild(fila);
+    });
+    const manualTitulo = document.createElement("h3");
+    manualTitulo.textContent = "Agregar otra aplicación";
+    zona.appendChild(manualTitulo);
+
+    const paqueteManual = document.createElement("input");
+    paqueteManual.placeholder = "Nombre del paquete Android";
+    paqueteManual.autocomplete = "off";
+
+    const nombreManual = document.createElement("input");
+    nombreManual.placeholder = "Nombre visible de la aplicación";
+    nombreManual.autocomplete = "off";
+
+    const minutosManual = document.createElement("input");
+    minutosManual.type = "number";
+    minutosManual.min = "0";
+    minutosManual.max = "1440";
+    minutosManual.placeholder = "Minutos permitidos al día";
+
+    zona.append(paqueteManual, nombreManual, minutosManual);
+
+    const guardar = document.createElement("button");
+    guardar.textContent = "Guardar límites";
+    guardar.addEventListener("click", async () => {
+      const limitesApps = {};
+
+      for (const [paquete, entrada] of campos.entries()) {
+        const valor = entrada.value.trim();
+        if (valor === "") continue;
+
+        const minutos = Number(valor);
+        if (!Number.isInteger(minutos) || minutos < 0 || minutos > 1440) {
+          alert("Los minutos deben ser un número entre 0 y 1440.");
+          return;
+        }
+        if (minutos > 0) limitesApps[paquete] = minutos;
+      }
+
+      const paqueteNuevo = paqueteManual.value.trim();
+      const nombreNuevo = nombreManual.value.trim();
+      const minutosNuevo = minutosManual.value.trim();
+
+      if (paqueteNuevo || nombreNuevo || minutosNuevo) {
+        if (!paqueteNuevo || !minutosNuevo) {
+          alert("Para agregar una aplicación, escribe el paquete y los minutos.");
+          return;
+        }
+
+        const valor = Number(minutosNuevo);
+        if (!Number.isInteger(valor) || valor < 0 || valor > 1440) {
+          alert("Los minutos deben ser un número entre 0 y 1440.");
+          return;
+        }
+
+        if (valor > 0) limitesApps[paqueteNuevo] = valor;
+      }
+
+      try {
+        guardar.disabled = true;
+        const referencia = doc(
+          db, "familias", familiaActual,
+          "dispositivos", tarjeta.dataset.uid,
+          "configuracion", "limites"
+        );
+
+        await setDoc(referencia, {
+          limitesApps,
+          actualizadoEn: serverTimestamp()
+        }, { merge: true });
+
+        alert("Límites guardados. El teléfono los recibirá al sincronizar.");
+      } catch (error) {
+        console.error(error);
+        alert("No se pudieron guardar los límites: " + error.message);
+      } finally {
+        guardar.disabled = false;
+      }
+    });
+
+    zona.appendChild(guardar);
+  }
+
+  function escucharDispositivos() {
+    if (!familiaActual) return;
+
+    detenerEscuchas();
+
+    const referencia = collection(
+      db, "familias", familiaActual, "dispositivos"
+    );
+
+    cancelarDispositivos = onSnapshot(referencia, snapshot => {
+      const contenedor = $("devicesList");
+      contenedor.replaceChildren();
+
+      if (snapshot.empty) {
+        const texto = document.createElement("p");
+        texto.className = "muted";
+        texto.textContent = "Todavía no hay dispositivos vinculados.";
+        contenedor.appendChild(texto);
+        return;
+      }
+
+      snapshot.forEach(documento => {
+        const datos = documento.data();
+        const tarjeta = document.createElement("article");
+        tarjeta.className = "device";
+        tarjeta.dataset.uid = documento.id;
+
+        const titulo = document.createElement("strong");
+        titulo.textContent =
+          (datos.fabricante || "Fabricante desconocido") + " " +
+          (datos.modelo || "Dispositivo Android");
+
+        tarjeta.appendChild(titulo);
+        tarjeta.appendChild(crearTexto("Plataforma: ", datos.plataforma || "Android"));
+        tarjeta.appendChild(crearTexto("Vinculado: ", formatoFecha(datos.vinculadoEn)));
+
+        const usoTitulo = document.createElement("h3");
+        usoTitulo.textContent = "Uso registrado";
+        tarjeta.appendChild(usoTitulo);
+
+        const uso = document.createElement("div");
+        uso.className = "usage-area";
+        uso.textContent = "Cargando estadísticas...";
+        tarjeta.appendChild(uso);
+
+        const limites = document.createElement("div");
+        limites.className = "limits-area";
+        limites.textContent = "Cargando configuración...";
+        tarjeta.appendChild(limites);
+
+        contenedor.appendChild(tarjeta);
+        escucharUsoYLimites(documento.id, tarjeta);
+      });
+    }, error => {
+      console.error(error);
+      $("devicesList").textContent =
+        "Error al consultar dispositivos: " + error.message;
+    });
+  }
+
+  async function actualizarDispositivos() {
+    if (familiaActual) escucharDispositivos();
+  }
+
+  $("loginButton").addEventListener("click", async () => {
+    const correo = $("email").value.trim();
+    const password = $("password").value;
+
+    if (!correo || !password) {
+      mensaje("loginMessage", "Introduce correo y contraseña.", "error");
+      return;
+    }
+
+    try {
+      $("loginButton").disabled = true;
+      await signInWithEmailAndPassword(auth, correo, password);
+      mensaje("loginMessage", "");
+    } catch (error) {
+      console.error(error);
+      mensaje("loginMessage", "Error de acceso: " + error.message, "error");
+    } finally {
+      $("loginButton").disabled = false;
+    }
+  });
+
+  $("logoutButton").addEventListener("click", async () => {
+    detenerEscuchas();
+    await signOut(auth);
+  });
+
+  $("createFamilyButton").addEventListener("click", crearFamilia);
+  $("generateCodeButton").addEventListener("click", generarCodigo);
+  $("copyCodeButton").addEventListener("click", copiarCodigo);
+  $("refreshDevicesButton").addEventListener("click", actualizarDispositivos);
+
+  onAuthStateChanged(auth, async usuario => {
+    usuarioActual = usuario;
+
+    if (!usuario) {
+      detenerEscuchas();
+      familiaActual = null;
+      aliasActual = "";
+      codigoActual = "";
+      mostrarPanel(false);
+      return;
+    }
+
+    mostrarPanel(true);
+    $("userInfo").textContent = "Sesión: " + (usuario.email || "Usuario");
+
+    try {
+      await cargarFamilia(usuario);
+    } catch (error) {
+      console.error(error);
+      $("familyInfo").textContent =
+        "No se pudo cargar la familia: " + error.message;
+    }
+  });
+</script>
+</body>
+</html>
