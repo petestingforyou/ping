@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172554">
+<title>Control de inventario</title>
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#172033;--muted:#64748b;--line:#dce4ef;--blue:#1d4ed8;--blue2:#dbeafe;--green:#15803d;--red:#b91c1c;--amber:#a16207}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial}
+header{background:#172554;color:#fff;padding:22px max(18px,calc((100% - 1100px)/2));}
+header h1{margin:0;font-size:1.45rem}header p{margin:5px 0 0;color:#cbd5e1}
+main{max-width:1100px;margin:20px auto;padding:0 14px 40px}
+.tabs{display:flex;gap:8px;overflow:auto;margin-bottom:16px}
+.tabs button{white-space:nowrap;border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 14px;border-radius:10px;font-weight:650}
+.tabs button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.panel{display:none}.panel.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:17px;margin-bottom:15px;box-shadow:0 3px 12px #0f172a08}
+h2{font-size:1.12rem;margin:0 0 14px}h3{font-size:1rem;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;font-size:.88rem;font-weight:650;color:#334155;margin-bottom:5px}
+input,select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:var(--ink);font:inherit}
+input:focus,select:focus{outline:2px solid #93c5fd;border-color:var(--blue)}
+.field{min-width:0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+button{cursor:pointer;border:0;border-radius:9px;padding:10px 14px;font:inherit;font-weight:650;background:var(--blue);color:white}
+button.secondary{background:#e2e8f0;color:#1e293b}button.danger{background:#fee2e2;color:#991b1b}button.success{background:#dcfce7;color:#166534}
+button:disabled{opacity:.5;cursor:not-allowed}
+.note{color:var(--muted);font-size:.87rem;margin:8px 0 0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:15px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px}.stat strong{display:block;font-size:1.45rem}.stat span{font-size:.8rem;color:var(--muted)}
+.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:650px}th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--line);font-size:.9rem}th{color:#475569;background:#f8fafc}
+.pill{display:inline-block;border-radius:20px;padding:3px 8px;font-size:.78rem;font-weight:700}.ok{background:#dcfce7;color:#166534}.bad{background:#fee2e2;color:#991b1b}.warn{background:#fef3c7;color:#92400e}
+.inline{display:flex;gap:8px;align-items:end}.inline>div{flex:1;min-width:0}
+#scanner{width:100%;max-height:320px;background:#0f172a;border-radius:12px;display:none;object-fit:cover;margin-top:12px}
+.message{padding:10px 12px;border-radius:9px;background:#eff6ff;color:#1e40af;margin-top:10px;display:none}
+.empty{padding:20px;text-align:center;color:var(--muted)}
+.small-btn{padding:6px 9px;font-size:.8rem;margin:2px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}.stat{padding:10px 8px}.stat strong{font-size:1.2rem}.inline{align-items:stretch;flex-direction:column}header{padding:18px}}
+</style>
+</head>
+<body>
+<header><h1>Control de inventario</h1><p>Alta de productos, conteo físico y reporte de diferencias.</p></header>
+<main>
+<nav class="tabs">
+<button class="active" data-tab="productos">Productos</button>
+<button data-tab="conteo">Conteo físico</button>
+<button data-tab="reportes">Reportes</button>
+</nav>
+
+<section id="productos" class="panel active">
+<div class="card">
+<h2 id="formTitle">Dar de alta un producto</h2>
+<form id="productForm">
+<div class="grid">
+<div class="field"><label for="barcode">Código de barras</label><div class="inline"><div><input id="barcode" required placeholder="Escanea o escribe el código"></div><button type="button" class="secondary" id="scanProduct">Cámara</button></div></div>
+<div class="field"><label for="name">Nombre del producto</label><input id="name" required placeholder="Ej. Agua 1 litro"></div>
+<div class="field"><label for="category">Categoría (opcional)</label><input id="category" placeholder="Ej. Bebidas"></div>
+<div class="field"><label for="stock">Existencia en sistema</label><input id="stock" type="number" min="0" step="1" value="0" required></div>
+</div>
+<div class="actions"><button id="saveProduct" type="submit">Guardar producto</button><button type="button" class="secondary" id="cancelEdit" hidden>Cancelar edición</button></div>
+<p class="note">El código de barras identifica cada producto y debe ser único.</p>
+</form>
+<video id="scanner" playsinline></video>
+<div id="cameraMsg" class="message"></div>
+</div>
+<div class="card">
+<div class="inline"><div><h2 style="margin:0">Catálogo de productos</h2></div><div><input id="searchProducts" placeholder="Buscar por nombre o código"></div></div>
+<div id="productTable" class="table-wrap"></div>
+</div>
+</section>
+
+<section id="conteo" class="panel">
+<div class="card">
+<h2>Conteo físico de inventario</h2>
+<p class="note">Inicia un conteo para comparar lo que tienes físicamente con la existencia registrada. Cada lectura suma una unidad; también puedes indicar una cantidad manualmente.</p>
+<div class="actions"><button id="startCount">Iniciar nuevo conteo</button><button id="finishCount" class="success" disabled>Finalizar conteo</button><button id="clearCount" class="secondary" disabled>Limpiar conteo</button></div>
+<p id="countState" class="note">No hay un conteo activo.</p>
+</div>
+<div class="card">
+<h3>Registrar producto contado</h3>
+<div class="inline">
+<div><label for="countCode">Código de barras</label><input id="countCode" placeholder="Escanea o escribe el código"></div>
+<button id="scanCount" type="button" class="secondary">Cámara</button>
+</div>
+<div class="inline" style="margin-top:10px">
+<div><label for="countQty">Cantidad a agregar</label><input id="countQty" type="number" min="1" step="1" value="1"></div>
+<button id="addCount" type="button">Agregar al conteo</button>
+</div>
+<video id="scannerCount" playsinline></video><div id="countMsg" class="message"></div>
+</div>
+<div class="card">
+<h3>Avance del conteo</h3><div id="countStats" class="stats"></div>
+<div id="countTable" class="table-wrap"></div>
+</div>
+</section>
+
+<section id="reportes" class="panel">
+<div class="card">
+<h2>Resultado del inventario</h2>
+<p id="reportSummary" class="note">Inicia y finaliza un conteo para generar el resultado.</p>
+<div id="reportStats" class="stats"></div>
+<div class="actions"><button id="downloadCsv">Descargar reporte CSV</button><button id="downloadPdf" class="success">Descargar reporte PDF</button><button id="downloadTxt" class="secondary">Descargar resumen TXT</button></div>
+<p class="note">El CSV se puede abrir con Excel o Google Sheets. Incluye existencia del sistema, conteo físico y diferencia.</p>
+<div id="reportTable" class="table-wrap"></div>
+</div>
+<div class="card">
+<h3>Respaldo de datos</h3>
+<p class="note">Los datos se guardan en este navegador y dispositivo. Descarga un respaldo para conservarlos o trasladarlos a otro equipo.</p>
+<div class="actions"><button id="backup">Descargar respaldo JSON</button><label class="secondary" style="padding:10px 14px;border-radius:9px;cursor:pointer">Importar respaldo<input type="file" id="restore" accept=".json,application/json" hidden></label></div>
+</div>
+</section>
+</main>
+<script>
+(() => {
+'use strict';
+const KEY='inventario_local_v1';
+let data=load(), editing=null, countActive=false, countFinished=false, counted={}, unknown={}, stream=null, detector=null, scanTarget=null;
+const $=id=>document.getElementById(id);
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{products:[],lastReport:null}}catch(e){return {products:[],lastReport:null}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function msg(id,text){$(id).textContent=text;$(id).style.display='block';}
+function hideMsg(id){$(id).style.display='none';}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));if(b.dataset.tab==='reportes')renderReport();}));
+function resetForm(){editing=null;$('productForm').reset();$('stock').value=0;$('formTitle').textContent='Dar de alta un producto';$('saveProduct').textContent='Guardar producto';$('cancelEdit').hidden=true;}
+$('productForm').addEventListener('submit',e=>{e.preventDefault();const p={barcode:$('barcode').value.trim(),name:$('name').value.trim(),category:$('category').value.trim(),stock:Number($('stock').value)||0};if(!p.barcode||!p.name||p.stock<0)return alert('Revisa los datos del producto.');const duplicate=data.products.find(x=>x.barcode===p.barcode&&x.barcode!==editing);if(duplicate)return alert('Ese código de barras ya está registrado.');if(editing){const old=data.products.find(x=>x.barcode===editing);if(old)Object.assign(old,p);}else data.products.push(p);save();resetForm();renderProducts();});
+$('cancelEdit').onclick=resetForm;
+function renderProducts(){const q=$('searchProducts').value.toLowerCase();const rows=data.products.filter(p=>(p.name+' '+p.barcode+' '+p.category).toLowerCase().includes(q));$('productTable').innerHTML=rows.length?`<table><thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Existencia</th><th>Acciones</th></tr></thead><tbody>${rows.map(p=>`<tr><td>${esc(p.barcode)}</td><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${p.stock}</td><td><button class="small-btn secondary" data-edit="${esc(p.barcode)}">Editar</button><button class="small-btn danger" data-del="${esc(p.barcode)}">Eliminar</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Todavía no hay productos registrados.</div>';}
+$('searchProducts').oninput=renderProducts;
+$('productTable').addEventListener('click',e=>{const edit=e.target.dataset.edit,del=e.target.dataset.del;if(edit){const p=data.products.find(x=>x.barcode===edit);if(!p)return;editing=edit;$('barcode').value=p.barcode;$('name').value=p.name;$('category').value=p.category;$('stock').value=p.stock;$('formTitle').textContent='Actualizar producto';$('saveProduct').textContent='Guardar cambios';$('cancelEdit').hidden=false;window.scrollTo({top:0,behavior:'smooth'});}if(del&&confirm('¿Eliminar este producto del catálogo?')){data.products=data.products.filter(x=>x.barcode!==del);delete counted[del];save();renderProducts();renderCount();}});
+function stopCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}if(scanTarget){scanTarget.style.display='none';scanTarget.srcObject=null;}detector=null;}
+async function startCamera(videoId,targetInput,msgId){stopCamera();const video=$(videoId);scanTarget=video;hideMsg(msgId);if(!navigator.mediaDevices?.getUserMedia){msg(msgId,'Este navegador no permite acceder a la cámara. Usa la captura manual.');return;}if(!('BarcodeDetector' in window)){msg(msgId,'Tu navegador no incluye lector de códigos de barras. Usa Chrome actualizado o captura el código manualmente.');return;}try{const formats=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','qr_code'];let supported=formats;try{supported=await BarcodeDetector.getSupportedFormats();}catch{}detector=new BarcodeDetector({formats:formats.filter(f=>supported.includes(f))});stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});video.srcObject=stream;video.style.display='block';await video.play();msg(msgId,'Apunta la cámara al código de barras. Se capturará automáticamente.');const loop=async()=>{if(!stream||!detector)return;try{const codes=await detector.detect(video);if(codes.length){targetInput.value=codes[0].rawValue;stopCamera();msg(msgId,'Código leído: '+codes[0].rawValue);if(targetInput.id==='countCode')$('countQty').focus();else $('name').focus();return;}}catch{}requestAnimationFrame(loop);};requestAnimationFrame(loop);}catch(err){stopCamera();msg(msgId,'No se pudo abrir la cámara. Revisa los permisos y que la página use HTTPS o localhost.');}}
+$('scanProduct').onclick=()=>startCamera('scanner',$('barcode'),'cameraMsg');
+$('scanCount').onclick=()=>startCamera('scannerCount',$('countCode'),'countMsg');
+function renderCount(){const n=data.products.length,seen=data.products.filter(p=>counted[p.barcode]!==undefined).length;$('countStats').innerHTML=`<div class="stat"><strong>${n}</strong><span>Productos registrados</span></div><div class="stat"><strong>${seen}</strong><span>Productos contados</span></div><div class="stat"><strong>${Object.keys(unknown).length}</strong><span>Códigos desconocidos</span></div>`;const rows=data.products.map(p=>{const c=counted[p.barcode]??0;return `<tr><td>${esc(p.barcode)}</td><td>${esc(p.name)}</td><td>${p.stock}</td><td>${c}</td><td>${c-p.stock>0?'+':''}${c-p.stock}</td><td><button class="small-btn secondary" data-minus="${esc(p.barcode)}">−</button><button class="small-btn secondary" data-plus="${esc(p.barcode)}">+</button></td></tr>`;});if(Object.keys(unknown).length)Object.entries(unknown).forEach(([code,qty])=>rows.push(`<tr><td>${esc(code)}</td><td><span class="pill warn">No registrado</span></td><td>—</td><td>${qty}</td><td>+${qty}</td><td>—</td></tr>`));$('countTable').innerHTML=rows.length?`<table><thead><tr><th>Código</th><th>Producto</th><th>Sistema</th><th>Contado</th><th>Diferencia</th><th>Ajuste</th></tr></thead><tbody>${rows.join('')}</tbody></table>`:'<div class="empty">Sin productos para contar.</div>';}
+$('countTable').addEventListener('click',e=>{const code=e.target.dataset.plus||e.target.dataset.minus;if(!code)return;counted[code]=Math.max(0,(counted[code]||0)+(e.target.dataset.plus?1:-1));renderCount();});
+$('startCount').onclick=()=>{if(!confirm('¿Iniciar un conteo nuevo? Se borrará el conteo anterior, pero no el catálogo.'))return;counted={};unknown={};countActive=true;countFinished=false;$('finishCount').disabled=false;$('clearCount').disabled=false;$('countState').textContent='Conteo activo. Escanea cada unidad o agrega cantidades manualmente.';renderCount();};
+$('clearCount').onclick=()=>{if(!confirm('¿Borrar todas las cantidades capturadas en este conteo?'))return;counted={};unknown={};countFinished=false;renderCount();};
+function addCount(){if(!countActive||countFinished){alert('Primero inicia un conteo nuevo.');return;}const code=$('countCode').value.trim(),qty=Number($('countQty').value);if(!code||!Number.isInteger(qty)||qty<1){alert('Escribe un código y una cantidad válida.');return;}const p=data.products.find(x=>x.barcode===code);if(p)counted[code]=(counted[code]||0)+qty;else unknown[code]=(unknown[code]||0)+qty;$('countCode').value='';$('countQty').value=1;renderCount();$('countCode').focus();}
+$('addCount').onclick=addCount;$('countCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addCount();}});
+$('finishCount').onclick=()=>{if(!countActive)return;countFinished=true;countActive=false;$('finishCount').disabled=true;$('countState').textContent='Conteo finalizado. Consulta y descarga el reporte en la pestaña Reportes.';renderCount();renderReport();};
+function reportRows(){return data.products.map(p=>({code:p.barcode,name:p.name,category:p.category,system:p.stock,counted:counted[p.barcode]??0,diff:(counted[p.barcode]??0)-p.stock,status:(counted[p.barcode]??0)===p.stock?'Correcto':(counted[p.barcode]??0)<p.stock?'Faltante':'Sobrante'})).concat(Object.entries(unknown).map(([code,qty])=>({code,name:'Producto no registrado',category:'',system:0,counted:qty,diff:qty,status:'Código desconocido'})));}
+function renderReport(){const rows=reportRows(),correct=rows.filter(r=>r.diff===0).length,diff=rows.filter(r=>r.diff!==0).length,short=rows.filter(r=>r.diff<0).length,extra=rows.filter(r=>r.diff>0).length;$('reportSummary').textContent=countFinished?'Conteo finalizado. '+(diff===0?'¡Todo coincide con el inventario registrado!':'Se encontraron diferencias que requieren revisión.'):'El reporte mostrará el resultado del último conteo capturado.';$('reportStats').innerHTML=`<div class="stat"><strong>${correct}</strong><span>Sin diferencias</span></div><div class="stat"><strong>${short}</strong><span>Faltantes</span></div><div class="stat"><strong>${extra}</strong><span>Sobrantes / desconocidos</span></div>`;$('reportTable').innerHTML=rows.length?`<table><thead><tr><th>Código</th><th>Producto</th><th>Sistema</th><th>Conteo</th><th>Diferencia</th><th>Resultado</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${r.system}</td><td>${r.counted}</td><td>${r.diff>0?'+':''}${r.diff}</td><td><span class="pill ${r.diff===0?'ok':'bad'}">${esc(r.status)}</span></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No hay datos para reportar. Registra productos e inicia un conteo.</div>';}
+function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"';}
+$('downloadCsv').onclick=()=>{const rows=reportRows();if(!rows.length)return alert('No hay datos para exportar.');const head=['Codigo','Producto','Categoria','Existencia sistema','Conteo fisico','Diferencia','Resultado'];const csv='\ufeff'+[head,...rows.map(r=>[r.code,r.name,r.category,r.system,r.counted,r.diff,r.status])].map(row=>row.map(csvCell).join(';')).join('\r\n');download('reporte_inventario.csv',csv,'text/csv;charset=utf-8');};
+$('downloadPdf').onclick=()=>{
+ const rows=reportRows();
+ if(!rows.length)return alert('No hay datos para exportar.');
+ const correct=rows.filter(r=>r.diff===0).length;
+ const missing=rows.filter(r=>r.diff<0).length;
+ const surplus=rows.filter(r=>r.diff>0).length;
+ const status=countFinished?(rows.some(r=>r.diff!==0)?'SE ENCONTRARON DIFERENCIAS':'INVENTARIO CORRECTO'):'REPORTE DE CONTEO (NO FINALIZADO)';
+ const tableRows=rows.map(r=>`<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.category)}</td><td class="num">${r.system}</td><td class="num">${r.counted}</td><td class="num">${r.diff>0?'+':''}${r.diff}</td><td>${esc(r.status)}</td></tr>`).join('');
+ const w=window.open('','_blank');
+ if(!w)return alert('El navegador bloqueó la ventana del reporte. Permite las ventanas emergentes e inténtalo de nuevo.');
+ w.document.open();
+ w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Reporte de inventario</title><style>
+ body{font:12px Arial,sans-serif;color:#172033;margin:28px}h1{font-size:22px;margin:0 0 5px}h2{font-size:15px;margin:22px 0 8px}.muted{color:#64748b}.summary{display:flex;gap:12px;margin:18px 0}.box{border:1px solid #cbd5e1;padding:10px;flex:1}.box b{display:block;font-size:20px;margin-bottom:3px}.status{font-weight:bold;padding:10px;background:#f1f5f9;border:1px solid #cbd5e1;margin:16px 0}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#f1f5f9}.num{text-align:right}.foot{margin-top:25px;font-size:10px;color:#64748b}@media print{body{margin:12mm}button{display:none}thead{display:table-header-group}tr{break-inside:avoid}}
+ </style></head><body>
+ <h1>Reporte de inventario</h1><div class="muted">Generado: ${esc(new Date().toLocaleString())}</div>
+ <div class="status">${status}</div>
+ <div class="summary"><div class="box"><b>${rows.length}</b>Productos / códigos</div><div class="box"><b>${correct}</b>Sin diferencias</div><div class="box"><b>${missing}</b>Con faltantes</div><div class="box"><b>${surplus}</b>Con sobrantes</div></div>
+ <h2>Detalle del inventario</h2>
+ <table><thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Sistema</th><th>Conteo</th><th>Diferencia</th><th>Resultado</th></tr></thead><tbody>${tableRows}</tbody></table>
+ <div class="foot">Documento generado por Control de inventario. Las diferencias deben revisarse antes de ajustar las existencias del sistema.</div>
+ </body></html>`);
+ w.document.close();
+ w.onload=()=>{w.focus();w.print();};
+};
+$('downloadTxt').onclick=()=>{const rows=reportRows();if(!rows.length)return alert('No hay datos para exportar.');const dif=rows.filter(r=>r.diff!==0);let t='REPORTE DE INVENTARIO\\n'+new Date().toLocaleString()+'\\n\\n'+(dif.length?'SE ENCONTRARON '+dif.length+' PRODUCTO(S) CON DIFERENCIAS.':'TODO COINCIDE CON EL SISTEMA.')+'\\n\\n';dif.forEach(r=>t+=`${r.code} | ${r.name} | Sistema: ${r.system} | Contado: ${r.counted} | Diferencia: ${r.diff} | ${r.status}\\n`);download('resumen_inventario.txt',t,'text/plain;charset=utf-8');};
+function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
+$('backup').onclick=()=>download('respaldo_inventario.json',JSON.stringify({products:data.products},null,2),'application/json');
+$('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());if(!Array.isArray(obj.products)||!confirm('¿Importar este respaldo? Reemplazará el catálogo actual.'))return;data.products=obj.products;save();renderProducts();renderCount();alert('Respaldo importado.');}catch{alert('El archivo no parece ser un respaldo válido.');}e.target.value='';};
+renderProducts();renderCount();renderReport();
+window.addEventListener('pagehide',stopCamera);
+})();
+</script>
+</body>
+</html>
